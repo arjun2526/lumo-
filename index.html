@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#100d12">
+<title>A Rose, For You</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,500;0,600;1,500;1,600&display=swap');
+:root{color-scheme:dark;--ink:#f7e9e9;--muted:#a99aa2;--rose:#e94e76;--deep:#8f183e}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#100d12;color:var(--ink)}
+body{font-family:'DM Mono',monospace;overflow-x:hidden;background:radial-gradient(ellipse at 50% 43%,#29121e 0,#170f18 38%,#100d12 72%)}
+.noise{position:fixed;inset:0;pointer-events:none;opacity:.075;z-index:5;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E")}
+main{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:38px 20px 28px;position:relative}
+.top{position:absolute;top:28px;left:clamp(20px,5vw,70px);right:clamp(20px,5vw,70px);display:flex;justify-content:space-between;align-items:center;font-size:10px;letter-spacing:.18em;color:#9e8792;text-transform:uppercase}
+.dot{display:inline-block;width:6px;height:6px;background:#d95b7d;border-radius:50%;margin-right:9px;box-shadow:0 0 12px #e94e76}
+.hero{text-align:center;z-index:1;margin-top:28px}
+.eyebrow{font-size:10px;letter-spacing:.32em;text-transform:uppercase;color:#d18b9e;margin-bottom:18px}
+h1{font-family:'Playfair Display',serif;font-size:clamp(43px,8vw,82px);font-weight:500;line-height:.98;letter-spacing:-.045em;margin:0}
+h1 em{color:#e77b98;font-weight:500}
+.sub{color:#aa9aa2;font-size:11px;letter-spacing:.06em;margin:19px 0 0}
+.stage{width:min(620px,94vw);height:clamp(330px,49vh,490px);position:relative;margin:4px auto -5px;display:grid;place-items:center}
+.stage:after{content:"";position:absolute;width:230px;height:32px;bottom:31px;border-radius:50%;background:#e84a78;filter:blur(38px);opacity:.14}
+canvas{width:100%;height:100%;position:relative;z-index:1}
+.actions{z-index:2;display:flex;flex-direction:column;align-items:center;gap:14px}
+button{border:1px solid #b64a6b;background:linear-gradient(135deg,#a92c54,#6d193b);color:#fff5f6;padding:16px 32px;min-width:190px;border-radius:2px;font:500 10px 'DM Mono',monospace;letter-spacing:.23em;text-transform:uppercase;cursor:pointer;box-shadow:0 8px 32px #a52b4b33;transition:transform .25s,box-shadow .25s,filter .25s}
+button:hover{transform:translateY(-3px);box-shadow:0 12px 38px #e94e7650;filter:brightness(1.13)}button:active{transform:translateY(0)}button:disabled{opacity:.6;cursor:default}
+.hint{font-size:9px;color:#806f78;letter-spacing:.13em;text-transform:uppercase}
+.footer{position:absolute;bottom:24px;font-size:9px;letter-spacing:.14em;color:#665861;text-transform:uppercase;text-align:center}
+.caption{height:17px;color:#d8a0af;font:italic 16px 'Playfair Display',serif;opacity:0;transition:opacity 1s}
+.caption.show{opacity:1}
+@media(max-height:700px){main{padding-top:58px}.stage{height:clamp(250px,42vh,350px)}.top{top:17px}.footer{bottom:12px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body><div class="noise"></div>
+<main>
+<div class="top"><span><i class="dot"></i>little things, made slowly</span><span>№ 001 / BLOOM</span></div>
+<section class="hero"><div class="eyebrow">A small digital gesture</div><h1>For the love<br>of <em>little things.</em></h1><p class="sub">Some things are better when they bloom in their own time.</p></section>
+<div class="stage"><canvas id="rose" aria-label="An animated rose growing and blooming"></canvas></div>
+<div class="actions"><div class="caption" id="caption">A rose, just for you.</div><button id="bloom">Make a rose <span aria-hidden="true">↗</span></button><div class="hint" id="hint">press to watch something beautiful grow</div></div>
+<div class="footer">GROWN WITH A LITTLE BIT OF CODE&nbsp; · &nbsp; MADE TO MAKE YOU SMILE</div>
+</main>
+<script>
+(()=> {
+const canvas=document.getElementById('rose'),ctx=canvas.getContext('2d'),btn=document.getElementById('bloom'),hint=document.getElementById('hint'),caption=document.getElementById('caption');
+let W=0,H=0,dpr=1,progress=0,playing=false,raf=0,particles=[],last=0;
+const ease=t=>1-Math.pow(1-t,3),clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+function resize(){const r=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);draw(progress)}
+window.addEventListener('resize',resize);
+function petal(x,y,angle,len,width,color,open,layer){
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.scale(open,open);
+ const grad=ctx.createLinearGradient(0,-len*.1,0,-len);
+ grad.addColorStop(0,color[0]);grad.addColorStop(.58,color[1]);grad.addColorStop(1,color[2]);
+ ctx.beginPath();ctx.moveTo(0,0);ctx.bezierCurveTo(-width*.85,-len*.25,-width*.95,-len*.78,0,-len);ctx.bezierCurveTo(width*.95,-len*.78,width*.85,-len*.25,0,0);ctx.closePath();
+ ctx.fillStyle=grad;ctx.shadowColor=color[1];ctx.shadowBlur=layer===0?10:4;ctx.fill();
+ ctx.lineWidth=.8;ctx.strokeStyle='rgba(255,190,204,.22)';ctx.stroke();
+ ctx.restore();
+}
+function draw(p){
+ ctx.clearRect(0,0,W,H);const cx=W*.5,base=H*.91,stemTop=H*.23,stemH=base-stemTop;
+ const stem=clamp(p*1.28),head=clamp((p-.42)/.43),open=ease(head);
+ // soft ambient halo
+ const halo=ctx.createRadialGradient(cx,stemTop+28,3,cx,stemTop+28,145);halo.addColorStop(0,'rgba(224,65,111,.13)');halo.addColorStop(1,'rgba(224,65,111,0)');ctx.fillStyle=halo;ctx.fillRect(cx-150,stemTop-120,300,300);
+ // stem
+ ctx.save();ctx.lineCap='round';ctx.lineWidth=5;ctx.strokeStyle='#416b4d';ctx.beginPath();ctx.moveTo(cx,base);ctx.quadraticCurveTo(cx-13,base-stemH*.48,cx+2,base-stemH*stem);ctx.stroke();
+ ctx.lineWidth=1.5;ctx.strokeStyle='rgba(164,207,147,.35)';ctx.stroke();
+ // leaves unfurl
+ for(let i=0;i<2;i++){let t=clamp((p-.2-i*.08)/.32),y=base-stemH*(.35+i*.23);if(t>0){ctx.save();ctx.translate(cx,y);ctx.rotate(i===0?-.55:2.75);ctx.scale(ease(t),ease(t));let g=ctx.createLinearGradient(0,0,45,-35);g.addColorStop(0,'#315c42');g.addColorStop(1,'#80a66b');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(28,-37,57,-23);ctx.quadraticCurveTo(43,4,0,0);ctx.fill();ctx.strokeStyle='rgba(190,220,164,.35)';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(52,-23);ctx.stroke();ctx.restore()}}
+ ctx.restore();
+ // calyx
+ if(p>.43){ctx.save();ctx.translate(cx+2,stemTop+30);ctx.globalAlpha=clamp((p-.4)*5);for(let i=0;i<5;i++){ctx.rotate(Math.PI*2/5);ctx.fillStyle='#477b50';ctx.beginPath();ctx.moveTo(0,0);ctx.quadraticCurveTo(12,-12,3,-32);ctx.quadraticCurveTo(-3,-13,0,0);ctx.fill()}ctx.restore()}
+ // flower bud, layered outer to inner
+ if(p>.39){
+ const f=clamp((p-.39)/.55),bloom=ease(f),y=base-stemH*stem+1;
+ ctx.save();ctx.translate(cx+2,y);
+ // outer petals
+ const layers=[
+ {n:7,r:40,l:91,w:31,c:['#f18aa0','#c93462','#741638'],a:.96},
+ {n:6,r:28,l:79,w:29,c:['#ff9caf','#e34c76','#9c1e49'],a:1.18},
+ {n:5,r:17,l:61,w:24,c:['#ffb1b9','#e85c7d','#b32951'],a:1.4},
+ {n:4,r:8,l:43,w:18,c:['#ffc0c0','#f06c88','#bf345b'],a:1.65}
+ ];
+ // closed bud before bloom opens
+ for(let k=0;k<layers.length;k++){let L=layers[k];for(let i=0;i<L.n;i++){let a=i*Math.PI*2/L.n+k*.48;let spread=(.18+(.82*bloom))*(k===0?1:.9);let x=Math.cos(a)*L.r*spread,y2=Math.sin(a)*L.r*.53*spread;petal(x,y2,a+Math.PI/2,L.l*(.44+.56*bloom),L.w,L.c,clamp(.16+bloom*L.a),k)}}
+ // curled central spiral
+ ctx.save();ctx.rotate(-.2);ctx.scale(.4+.6*bloom,.4+.6*bloom);for(let i=0;i<5;i++){let a=i*1.25;petal(Math.cos(a)*7,Math.sin(a)*5,a+1.3,35-i*3,12,['#ffb5b8','#e94e76','#a91f4d'],1,4)}ctx.restore();
+ ctx.restore();
+ }
+ // drifting specks
+ particles.forEach(q=>{ctx.globalAlpha=q.a*(.4+.6*Math.sin(q.t*2));ctx.fillStyle='#ffc1d0';ctx.beginPath();ctx.arc(q.x,q.y,q.s,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1});
+}
+function addParticles(){particles=Array.from({length:34},()=>({x:W*.5+(Math.random()-.5)*W*.62,y:H*.36+Math.random()*H*.47,s:Math.random()*1.7+.5,a:Math.random()*.55+.15,t:Math.random()*6}))}
+function frame(ts){if(!playing)return;let dt=Math.min((ts-last)/1000,.05);last=ts;progress=clamp(progress+dt/5.9);particles.forEach(q=>{q.t+=dt;q.y-=dt*(4+q.s*2);q.x+=Math.sin(q.t*1.4)*dt*5;if(q.y<H*.12){q.y=H*.8;q.x=W*.5+(Math.random()-.5)*W*.55}});draw(progress);
+if(progress>=1){playing=false;btn.disabled=false;btn.innerHTML='Grow another rose ↗';hint.textContent='a little reminder that beautiful things take time';caption.classList.add('show');return}
+raf=requestAnimationFrame(frame)}
+btn.addEventListener('click',()=>{cancelAnimationFrame(raf);progress=0;playing=true;btn.disabled=true;btn.textContent='Growing…';hint.textContent='watch it bloom';caption.classList.remove('show');addParticles();last=performance.now();draw(0);raf=requestAnimationFrame(frame)});
+resize();draw(0);
+})();
+</script></body></html>
